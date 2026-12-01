@@ -1,26 +1,43 @@
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { ShieldCheck, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ShieldCheck, RotateCcw, FileJson, FileDown } from "lucide-react";
 import ThemeToggle from "./components/ThemeToggle";
-
-const API = "http://127.0.0.1:8000";
+import UploadZone from "./components/UploadZone";
+import Gauge from "./components/Gauge";
+import SubScores from "./components/SubScores";
+import ResumePreview from "./components/ResumePreview";
+import IssuePanel from "./components/IssuePanel";
+import KeywordMatrix from "./components/KeywordMatrix";
+import { analyzeResume, bandColor } from "./lib/api";
+import { exportJSON, exportPDF } from "./lib/export";
 
 export default function App() {
-  const [status, setStatus] = useState("checking"); // checking | online | offline
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [resolved, setResolved] = useState(new Set());
+  const [activeId, setActiveId] = useState(null);
 
-  // Ping the backend once on load
-  useEffect(() => {
-    fetch(`${API}/api/health`)
-      .then((r) => r.json())
-      .then(() => setStatus("online"))
-      .catch(() => setStatus("offline"));
-  }, []);
+  const run = async (file, jd, title) => {
+    setLoading(true);
+    setError("");
+    try {
+      setResult(await analyzeResume(file, jd, title));
+      setResolved(new Set());
+      setActiveId(null);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const dot = {
-    checking: "bg-amber-400",
-    online: "bg-band-green",
-    offline: "bg-band-red",
-  }[status];
+  const toggle = (id) =>
+    setResolved((s) => {
+      const n = new Set(s);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
 
   return (
     <div className="min-h-screen relative overflow-hidden">
@@ -28,47 +45,69 @@ export default function App() {
       <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-neon-cyan/20 blur-3xl animate-float" />
       <div className="absolute bottom-0 -right-24 w-96 h-96 rounded-full bg-neon-violet/20 blur-3xl animate-float" />
 
-      {/* Top bar */}
       <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-6xl mx-auto">
         <div className="flex items-center gap-2 font-bold text-lg">
           <ShieldCheck className="text-neon-cyan" /> ResumeATS
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-3">
+          {result && (
+            <>
+              <button onClick={() => exportJSON(result)} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow">
+                <FileJson size={16} /> JSON
+              </button>
+              <button onClick={() => exportPDF(result, resolved)} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow">
+                <FileDown size={16} /> PDF
+              </button>
+              <button onClick={() => setResult(null)} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow">
+                <RotateCcw size={16} /> New scan
+              </button>
+            </>
+          )}
+          <ThemeToggle />
+        </div>
       </header>
 
-      {/* Hero */}
-      <main className="relative z-10 max-w-3xl mx-auto px-6 pt-16 text-center">
-        <motion.h1
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7 }}
-          className="text-4xl md:text-6xl font-bold neon-text leading-tight"
-        >
-          Beat the ATS. Land the interview.
-        </motion.h1>
+      <main className="relative z-10 max-w-6xl mx-auto px-6 pb-16">
+        <AnimatePresence mode="wait">
+          {!result ? (
+            <motion.div key="up" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -20 }} className="max-w-3xl mx-auto text-center pt-10">
+              <h1 className="text-4xl md:text-6xl font-bold neon-text leading-tight">
+                Beat the ATS. Land the interview.
+              </h1>
+              <p className="mt-5 mb-10 text-muted text-lg">
+                Upload your resume and get an explainable ATS score with concrete fixes.
+              </p>
+              <UploadZone onAnalyze={run} loading={loading} error={error} />
+            </motion.div>
+          ) : (
+            <motion.div key="res" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                        className="space-y-6">
+              {/* Overall gauge */}
+              <div className="glass p-6 flex flex-col md:flex-row items-center justify-center gap-8">
+                <Gauge value={result.overall} size={220} big />
+                <div className="text-center md:text-left">
+                  <p className="text-sm text-muted">Overall ATS compatibility</p>
+                  <p className="text-4xl font-bold" style={{ color: bandColor(result.overall) }}>{result.band}</p>
+                  <p className="mt-2 text-sm text-muted">
+                    {result.stats.pages} page(s) · {result.stats.words} words · {result.issues.length} issues
+                  </p>
+                </div>
+              </div>
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3, duration: 0.7 }}
-          className="mt-5 text-muted text-lg"
-        >
-          Upload your resume and get an explainable ATS score with concrete fixes.
-        </motion.p>
+              <SubScores scores={result.scores} />
 
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.5 }}
-          className="glass mt-12 p-8"
-        >
-          <Sparkles className="mx-auto text-neon-violet mb-3" />
-          <p className="font-semibold">v0 setup complete</p>
-          <p className="mt-2 text-sm text-muted flex items-center justify-center gap-2">
-            <span className={`inline-block w-2.5 h-2.5 rounded-full ${dot} animate-pulse`} />
-            Backend: {status}
-          </p>
-        </motion.div>
+              <div className="grid lg:grid-cols-2 gap-6 items-start">
+                <ResumePreview pages={result.pages} issues={result.issues} resolved={resolved}
+                               activeId={activeId} onSelect={setActiveId} />
+                <IssuePanel issues={result.issues} resolved={resolved} onToggle={toggle}
+                            activeId={activeId} onSelect={setActiveId} />
+              </div>
+
+              <KeywordMatrix keywords={result.keywords} />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
     </div>
   );
