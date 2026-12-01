@@ -1,0 +1,7 @@
+{
+  "role": "Human Resources",
+  "must": ["recruitment", "talent acquisition", "onboarding", "employee engagement", "payroll",
+           "performance management", "labor law", "interviewing", "hris", "microsoft excel"],
+  "nice": ["employer branding", "training and development", "compensation and benefits", "workday",
+           "sourcing", "linkedin recruiter", "grievance handling", "succession planning", "hr analytics"]
+}

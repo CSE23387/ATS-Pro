@@ -1,41 +1,75 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { ShieldCheck, Sparkles } from "lucide-react";
+import ThemeToggle from "./components/ThemeToggle";
+
+const API = "http://127.0.0.1:8000";
 
 export default function App() {
-  const [health, setHealth] = useState(null);
-  const [error, setError] = useState("");
+  const [status, setStatus] = useState("checking"); // checking | online | offline
 
+  // Ping the backend once on load
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/api/health")
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => setHealth(data))
-      .catch((err) => setError(err.message));
+    fetch(`${API}/api/health`)
+      .then((r) => r.json())
+      .then(() => setStatus("online"))
+      .catch(() => setStatus("offline"));
   }, []);
 
+  const dot = {
+    checking: "bg-amber-400",
+    online: "bg-band-green",
+    offline: "bg-band-red",
+  }[status];
+
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
-      <div className="glass p-8 max-w-md w-full text-center space-y-4">
-        <h1 className="text-3xl font-bold neon-text">Resume ATS Checker</h1>
-        <p className="text-muted text-sm">v0 Full-Stack Connection Test</p>
+    <div className="min-h-screen relative overflow-hidden">
+      {/* Floating neon blobs (decor) */}
+      <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-neon-cyan/20 blur-3xl animate-float" />
+      <div className="absolute bottom-0 -right-24 w-96 h-96 rounded-full bg-neon-violet/20 blur-3xl animate-float" />
 
-        {health && (
-          <div className="p-4 rounded-xl border border-emerald-400/40 bg-emerald-500/10 font-mono text-sm">
-            Backend Connected: {health.status} (v{health.version})
-          </div>
-        )}
+      {/* Top bar */}
+      <header className="relative z-10 flex items-center justify-between px-6 py-5 max-w-6xl mx-auto">
+        <div className="flex items-center gap-2 font-bold text-lg">
+          <ShieldCheck className="text-neon-cyan" /> ResumeATS
+        </div>
+        <ThemeToggle />
+      </header>
 
-        {error && (
-          <div className="p-4 rounded-xl border border-rose-400/40 bg-rose-500/10 font-mono text-sm">
-            Connection Failed: {error}
-          </div>
-        )}
+      {/* Hero */}
+      <main className="relative z-10 max-w-3xl mx-auto px-6 pt-16 text-center">
+        <motion.h1
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7 }}
+          className="text-4xl md:text-6xl font-bold neon-text leading-tight"
+        >
+          Beat the ATS. Land the interview.
+        </motion.h1>
 
-        {!health && !error && (
-          <p className="text-sm text-muted">Checking backend...</p>
-        )}
-      </div>
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.3, duration: 0.7 }}
+          className="mt-5 text-muted text-lg"
+        >
+          Upload your resume and get an explainable ATS score with concrete fixes.
+        </motion.p>
+
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.5 }}
+          className="glass mt-12 p-8"
+        >
+          <Sparkles className="mx-auto text-neon-violet mb-3" />
+          <p className="font-semibold">v0 setup complete</p>
+          <p className="mt-2 text-sm text-muted flex items-center justify-center gap-2">
+            <span className={`inline-block w-2.5 h-2.5 rounded-full ${dot} animate-pulse`} />
+            Backend: {status}
+          </p>
+        </motion.div>
+      </main>
     </div>
   );
 }

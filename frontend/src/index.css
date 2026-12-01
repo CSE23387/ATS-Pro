@@ -4,6 +4,7 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ---------- Theme tokens (light default, dark via .dark on <html>) ---------- */
 :root {
   --bg-from: #eef2ff;
   --bg-via: #e0f2fe;
@@ -14,7 +15,6 @@
   --card-border: rgba(15, 23, 42, 0.08);
   --glow: rgba(99, 102, 241, 0.18);
 }
-
 .dark {
   --bg-from: #050816;
   --bg-via: #0b1030;
@@ -42,7 +42,9 @@ body {
   transition: color 0.3s;
 }
 
+/* ---------- Reusable component classes ---------- */
 @layer components {
+  /* Glassmorphism card */
   .glass {
     background: var(--card);
     border: 1px solid var(--card-border);
@@ -54,12 +56,14 @@ body {
   .text-muted {
     color: var(--muted);
   }
+  /* Neon gradient text for headings */
   .neon-text {
     background: linear-gradient(90deg, #22d3ee, #a78bfa, #f472b6);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
+  /* Primary glowing button */
   .btn-neon {
     @apply px-5 py-2.5 rounded-xl font-semibold text-white transition-all duration-300;
     background: linear-gradient(90deg, #06b6d4, #8b5cf6);
@@ -71,6 +75,7 @@ body {
   }
 }
 
+/* Slim custom scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
 }

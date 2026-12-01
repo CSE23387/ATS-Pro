@@ -1,0 +1,7 @@
+{
+  "role": "Electrical Engineer",
+  "must": ["circuit design", "matlab", "power systems", "embedded systems", "plc", "microcontrollers",
+           "control systems", "pcb design", "electrical safety", "autocad electrical"],
+  "nice": ["simulink", "scada", "arduino", "raspberry pi", "vhdl", "verilog", "altium", "power electronics",
+           "renewable energy", "iot", "c programming"]
+}

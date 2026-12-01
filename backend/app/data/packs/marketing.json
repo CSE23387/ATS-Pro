@@ -1,0 +1,7 @@
+{
+  "role": "Marketing",
+  "must": ["search engine optimization", "content marketing", "social media", "google analytics",
+           "email marketing", "campaign management", "market research", "copywriting", "key performance indicator"],
+  "nice": ["google ads", "facebook ads", "hubspot", "canva", "a/b testing", "customer relationship management",
+           "brand strategy", "influencer marketing", "wordpress", "marketing automation", "conversion rate optimization"]
+}

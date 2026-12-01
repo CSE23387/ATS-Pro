@@ -1,0 +1,7 @@
+{
+  "role": "Civil Engineer",
+  "must": ["autocad", "structural analysis", "surveying", "concrete", "estimation and costing",
+           "construction management", "site supervision", "building codes", "project planning"],
+  "nice": ["staad pro", "etabs", "revit", "primavera", "ms project", "geotechnical engineering",
+           "quantity surveying", "highway engineering", "water resources", "bim", "safety compliance"]
+}

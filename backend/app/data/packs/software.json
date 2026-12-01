@@ -1,0 +1,13 @@
+{
+  "role": "Software Engineer",
+  "must": [
+    "python", "java", "javascript", "sql", "git", "data structures and algorithms",
+    "object oriented programming", "rest api", "html", "css", "react", "node.js",
+    "linux", "debugging", "testing"
+  ],
+  "nice": [
+    "typescript", "docker", "amazon web services", "continuous integration", "mongodb",
+    "postgresql", "spring boot", "django", "flask", "microservices", "agile", "kubernetes",
+    "system design", "unit testing", "redis"
+  ]
+}

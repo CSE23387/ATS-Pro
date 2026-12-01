@@ -1,8 +1,14 @@
-"""FastAPI entry point. v0: health check only. /api/analyze arrives in v1."""
-from fastapi import FastAPI
+"""FastAPI entry point. v1: /api/health and /api/analyze (in-memory, nothing stored)."""
+from typing import Optional
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(title="Resume ATS Checker", version="0.1.0")
+from .parser import MAX_BYTES, PDFError, parse_pdf
+from .schemas import AnalyzeResponse
+from .scoring import run_analysis
+
+app = FastAPI(title="Resume ATS Checker", version="1.0.0")
 
 # Allow the Vite dev server (React) to call this API
 app.add_middleware(
@@ -17,3 +23,20 @@ app.add_middleware(
 def health() -> dict:
     """Simple check that the server is alive."""
     return {"status": "ok", "version": app.version}
+
+
+@app.post("/api/analyze", response_model=AnalyzeResponse)
+async def analyze(
+    file: UploadFile = File(...),
+    jd: Optional[str] = Form(""),
+    job_title: Optional[str] = Form(""),
+) -> dict:
+    """Read the upload into memory, parse, score, return JSON. No disk writes."""
+    data = await file.read(MAX_BYTES + 1)  # read at most 5 MB + 1 byte
+    try:
+        parsed = parse_pdf(data)
+    except PDFError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Unexpected error while reading the PDF.")
+    return run_analysis(parsed, jd or "", job_title or "")

@@ -1,0 +1,21 @@
+{
+  "strong": [
+    "achieved", "accelerated", "analyzed", "architected", "automated", "built", "championed", "collaborated",
+    "conceived", "configured", "consolidated", "created", "customized", "cut", "debugged", "decreased",
+    "delivered", "deployed", "designed", "developed", "directed", "drove", "enhanced", "engineered",
+    "established", "evaluated", "executed", "expanded", "fabricated", "generated", "guided", "identified",
+    "implemented", "improved", "increased", "initiated", "integrated", "introduced", "launched", "led",
+    "maintained", "managed", "mentored", "migrated", "modeled", "negotiated", "optimized", "organized",
+    "orchestrated", "overhauled", "pioneered", "planned", "presented", "produced", "programmed", "reduced",
+    "refactored", "released", "researched", "resolved", "restructured", "scaled", "secured", "shipped",
+    "simulated", "spearheaded", "streamlined", "supervised", "tested", "trained", "transformed", "upgraded",
+    "validated", "wrote"
+  ],
+  "weak_phrases": [
+    "responsible for", "duties included", "worked on", "helped with", "helped in", "assisted with",
+    "assisted in", "involved in", "participated in", "tasked with", "in charge of", "handled",
+    "was part of", "familiar with", "exposure to", "hard working", "team player", "results-oriented"
+  ],
+  "first_person": ["i", "me", "my", "myself", "we", "our"],
+  "passive_markers": ["was", "were", "been", "being", "is", "are"]
+}

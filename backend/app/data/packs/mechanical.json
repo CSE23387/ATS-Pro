@@ -1,0 +1,7 @@
+{
+  "role": "Mechanical Engineer",
+  "must": ["computer aided design", "solidworks", "autocad", "finite element analysis", "thermodynamics",
+           "fluid mechanics", "manufacturing", "gd&t", "material selection", "technical drawing"],
+  "nice": ["ansys", "catia", "computational fluid dynamics", "matlab", "3d printing", "cnc", "six sigma",
+           "lean manufacturing", "hvac", "failure analysis", "prototyping"]
+}

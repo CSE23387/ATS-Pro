@@ -1,0 +1,7 @@
+{
+  "role": "Data / AI Engineer",
+  "must": ["python", "sql", "machine learning", "pandas", "numpy", "statistics", "data visualization",
+           "scikit-learn", "deep learning", "data cleaning", "microsoft excel"],
+  "nice": ["tensorflow", "pytorch", "natural language processing", "computer vision", "power bi", "tableau",
+           "apache spark", "feature engineering", "amazon web services", "git", "jupyter", "mlops"]
+}
