@@ -8,6 +8,8 @@ import SubScores from "./components/SubScores";
 import ResumePreview from "./components/ResumePreview";
 import IssuePanel from "./components/IssuePanel";
 import KeywordMatrix from "./components/KeywordMatrix";
+import WhatIf from "./components/WhatIf";
+import Compare from "./components/Compare";
 import { analyzeResume, bandColor } from "./lib/api";
 import { exportJSON, exportPDF } from "./lib/export";
 
@@ -17,6 +19,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [resolved, setResolved] = useState(new Set());
   const [activeId, setActiveId] = useState(null);
+  const [prev, setPrev] = useState(null); // previous scan, kept for before/after
 
   const run = async (file, jd, title) => {
     setLoading(true);
@@ -58,7 +61,7 @@ export default function App() {
               <button onClick={() => exportPDF(result, resolved)} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow">
                 <FileDown size={16} /> PDF
               </button>
-              <button onClick={() => setResult(null)} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow">
+              <button onClick={() => { setPrev(result); setResult(null); }} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow">
                 <RotateCcw size={16} /> New scan
               </button>
             </>
@@ -78,6 +81,11 @@ export default function App() {
               <p className="mt-5 mb-10 text-muted text-lg">
                 Upload your resume and get an explainable ATS score with concrete fixes.
               </p>
+              {prev && (
+                <p className="-mt-6 mb-6 text-sm text-neon-cyan">
+                  Previous score: {prev.overall}. Upload your improved resume to see the comparison.
+                </p>
+              )}
               <UploadZone onAnalyze={run} loading={loading} error={error} />
             </motion.div>
           ) : (
@@ -95,6 +103,8 @@ export default function App() {
                 </div>
               </div>
 
+              {prev && <Compare prev={prev} now={result} onClose={() => setPrev(null)} />}
+
               <SubScores scores={result.scores} />
 
               <div className="grid lg:grid-cols-2 gap-6 items-start">
@@ -105,6 +115,7 @@ export default function App() {
               </div>
 
               <KeywordMatrix keywords={result.keywords} />
+              <WhatIf />
             </motion.div>
           )}
         </AnimatePresence>
