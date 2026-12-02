@@ -30,10 +30,16 @@ export default {
           "0%,100%": { transform: "translateY(0)" },
           "50%": { transform: "translateY(-12px)" },
         },
+        scan: {
+          "0%": { top: "0%" },
+          "50%": { top: "96%" },
+          "100%": { top: "0%" },
+        },
       },
       animation: {
         gradientShift: "gradientShift 14s ease infinite",
         float: "float 6s ease-in-out infinite",
+        scan: "scan 1.8s ease-in-out infinite",
       },
     },
   },

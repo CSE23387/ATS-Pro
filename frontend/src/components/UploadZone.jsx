@@ -16,7 +16,7 @@ export default function UploadZone({ onAnalyze, loading, error }) {
   const pick = (f) => {
     setLocalErr("");
     if (!f) return;
-    if (!f.name.toLowerCase().endsWith(".pdf")) return setLocalErr("Please choose a PDF file.");
+   if (!/\.(pdf|docx)$/i.test(f.name)) return setLocalErr("Please choose a PDF or DOCX file.");
     if (f.size > MAX) return setLocalErr("File is larger than 5 MB.");
     setFile(f);
   };
@@ -36,7 +36,7 @@ export default function UploadZone({ onAnalyze, loading, error }) {
           drag ? "border-neon-cyan bg-neon-cyan/10 shadow-glow" : "border-neon-violet/40 hover:border-neon-cyan"
         }`}
       >
-        <input ref={input} type="file" accept="application/pdf,.pdf" hidden
+        <input ref={input} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden
                onChange={(e) => pick(e.target.files[0])} />
         <AnimatePresence mode="wait">
           {file ? (
@@ -53,7 +53,7 @@ export default function UploadZone({ onAnalyze, loading, error }) {
           ) : (
             <motion.div key="e" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
               <UploadCloud size={44} className="mx-auto text-neon-violet animate-float" />
-              <p className="mt-3 font-semibold">Drop your resume PDF here, or click to browse</p>
+              <p className="mt-3 font-semibold">Drop your resume (PDF or DOCX) here, or click to browse</p>
               <p className="text-sm text-muted mt-1">Max 5 MB · processed in memory, never stored</p>
             </motion.div>
           )}

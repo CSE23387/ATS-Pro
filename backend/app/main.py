@@ -4,9 +4,14 @@ from typing import Optional
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
+from pydantic import BaseModel
+
 from .parser import MAX_BYTES, PDFError, parse_pdf
 from .schemas import AnalyzeResponse
 from .scoring import run_analysis
+from .whatif import score_bullet
+
+from .docx_parser import is_docx, parse_docx
 
 app = FastAPI(title="Resume ATS Checker", version="1.0.0")
 
@@ -34,9 +39,18 @@ async def analyze(
     """Read the upload into memory, parse, score, return JSON. No disk writes."""
     data = await file.read(MAX_BYTES + 1)  # read at most 5 MB + 1 byte
     try:
-        parsed = parse_pdf(data)
+                parsed = parse_docx(data) if is_docx(data) else parse_pdf(data)
     except PDFError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception:
         raise HTTPException(status_code=500, detail="Unexpected error while reading the PDF.")
     return run_analysis(parsed, jd or "", job_title or "")
+
+class WhatIfIn(BaseModel):
+    text: str
+
+
+@app.post("/api/whatif")
+def whatif(body: WhatIfIn) -> dict:
+    """Live-score a single edited bullet (text only, nothing stored)."""
+    return score_bullet(body.text[:600])

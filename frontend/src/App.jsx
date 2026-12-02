@@ -10,6 +10,7 @@ import IssuePanel from "./components/IssuePanel";
 import KeywordMatrix from "./components/KeywordMatrix";
 import WhatIf from "./components/WhatIf";
 import Compare from "./components/Compare";
+import LoadingOverlay from "./components/LoadingOverlay";
 import { analyzeResume, bandColor } from "./lib/api";
 import { exportJSON, exportPDF } from "./lib/export";
 
@@ -25,11 +26,12 @@ export default function App() {
     setLoading(true);
     setError("");
     try {
-      setResult(await analyzeResume(file, jd, title));
+      const nextResult = await analyzeResume(file, jd, title);
+      setResult(nextResult);
       setResolved(new Set());
       setActiveId(null);
     } catch (e) {
-      setError(e.message);
+      setError(e?.message || "Failed to analyze resume.");
     } finally {
       setLoading(false);
     }
@@ -38,12 +40,18 @@ export default function App() {
   const toggle = (id) =>
     setResolved((s) => {
       const n = new Set(s);
-      n.has(id) ? n.delete(id) : n.add(id);
+      if (n.has(id)) {
+        n.delete(id);
+      } else {
+        n.add(id);
+      }
       return n;
     });
 
   return (
     <div className="min-h-screen relative overflow-hidden">
+      <AnimatePresence>{loading && <LoadingOverlay />}</AnimatePresence>
+
       {/* Floating neon blobs (decor) */}
       <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-neon-cyan/20 blur-3xl animate-float" />
       <div className="absolute bottom-0 -right-24 w-96 h-96 rounded-full bg-neon-violet/20 blur-3xl animate-float" />
@@ -55,13 +63,28 @@ export default function App() {
         <div className="flex items-center gap-3">
           {result && (
             <>
-              <button onClick={() => exportJSON(result)} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow">
+              <button
+                type="button"
+                onClick={() => exportJSON(result)}
+                className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow"
+              >
                 <FileJson size={16} /> JSON
               </button>
-              <button onClick={() => exportPDF(result, resolved)} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow">
+              <button
+                type="button"
+                onClick={() => exportPDF(result, resolved)}
+                className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow"
+              >
                 <FileDown size={16} /> PDF
               </button>
-              <button onClick={() => { setPrev(result); setResult(null); }} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow">
+              <button
+                type="button"
+                onClick={() => {
+                  setPrev(result);
+                  setResult(null);
+                }}
+                className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow"
+              >
                 <RotateCcw size={16} /> New scan
               </button>
             </>
@@ -73,8 +96,13 @@ export default function App() {
       <main className="relative z-10 max-w-6xl mx-auto px-6 pb-16">
         <AnimatePresence mode="wait">
           {!result ? (
-            <motion.div key="up" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -20 }} className="max-w-3xl mx-auto text-center pt-10">
+            <motion.div
+              key="up"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="max-w-3xl mx-auto text-center pt-10"
+            >
               <h1 className="text-4xl md:text-6xl font-bold neon-text leading-tight">
                 Beat the ATS. Land the interview.
               </h1>
@@ -89,14 +117,21 @@ export default function App() {
               <UploadZone onAnalyze={run} loading={loading} error={error} />
             </motion.div>
           ) : (
-            <motion.div key="res" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="space-y-6">
+            <motion.div
+              key="res"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="space-y-6"
+            >
               {/* Overall gauge */}
               <div className="glass p-6 flex flex-col md:flex-row items-center justify-center gap-8">
                 <Gauge value={result.overall} size={220} big />
                 <div className="text-center md:text-left">
                   <p className="text-sm text-muted">Overall ATS compatibility</p>
-                  <p className="text-4xl font-bold" style={{ color: bandColor(result.overall) }}>{result.band}</p>
+                  <p className="text-4xl font-bold" style={{ color: bandColor(result.overall) }}>
+                    {result.band}
+                  </p>
                   <p className="mt-2 text-sm text-muted">
                     {result.stats.pages} page(s) · {result.stats.words} words · {result.issues.length} issues
                   </p>
@@ -108,10 +143,20 @@ export default function App() {
               <SubScores scores={result.scores} />
 
               <div className="grid lg:grid-cols-2 gap-6 items-start">
-                <ResumePreview pages={result.pages} issues={result.issues} resolved={resolved}
-                               activeId={activeId} onSelect={setActiveId} />
-                <IssuePanel issues={result.issues} resolved={resolved} onToggle={toggle}
-                            activeId={activeId} onSelect={setActiveId} />
+                <ResumePreview
+                  pages={result.pages}
+                  issues={result.issues}
+                  resolved={resolved}
+                  activeId={activeId}
+                  onSelect={setActiveId}
+                />
+                <IssuePanel
+                  issues={result.issues}
+                  resolved={resolved}
+                  onToggle={toggle}
+                  activeId={activeId}
+                  onSelect={setActiveId}
+                />
               </div>
 
               <KeywordMatrix keywords={result.keywords} />
