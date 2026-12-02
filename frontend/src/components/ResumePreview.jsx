@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Eye, FileText } from "lucide-react";
 
-const SEV = { high: "#ef4444", medium: "#f59e0b", low: "#38bdf8" };
+const SEV = { high: "#cc1016", medium: "#b87100", low: "#0a66c2" }; // muted, professional severity colours
 const IMG_SCALE = 1.5; // must match the zoom used in parser.py
 
 /* Page images with highlight boxes on problem lines + ATS plain-text toggle.

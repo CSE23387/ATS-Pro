@@ -33,6 +33,6 @@ export async function analyzeResume(file, jd = "", jobTitle = "", token = "", fo
   return res.json();
 }
 
-// Band -> colour (used by gauges and badges)
+// Band -> colour. Uses theme variables so the shades suit both the light and dark theme.
 export const bandColor = (score) =>
-  score >= 90 ? "#22c55e" : score >= 75 ? "#14b8a6" : score >= 50 ? "#f59e0b" : "#ef4444";
+  score >= 90 ? "rgb(var(--green))" : score >= 75 ? "rgb(var(--teal))" : score >= 50 ? "rgb(var(--amber))" : "rgb(var(--red))";

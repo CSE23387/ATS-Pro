@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { UploadCloud, FileText, X, Loader2, AlertCircle } from "lucide-react";
 
 const MAX = 5 * 1024 * 1024;
+const kb = (n) => (n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
-/* Drag-and-drop PDF upload + optional job title and JD. Calls onAnalyze(file, jd, title). */
+/* Single-resume upload: file picker (drag and drop works too) plus optional job title and description.
+   Calls onAnalyze(file, jd, title). */
 export default function UploadZone({ onAnalyze, loading, error }) {
   const [file, setFile] = useState(null);
   const [jd, setJd] = useState("");
@@ -16,7 +17,7 @@ export default function UploadZone({ onAnalyze, loading, error }) {
   const pick = (f) => {
     setLocalErr("");
     if (!f) return;
-   if (!/\.(pdf|docx)$/i.test(f.name)) return setLocalErr("Please choose a PDF or DOCX file.");
+    if (!/\.(pdf|docx)$/i.test(f.name)) return setLocalErr("Please choose a PDF or DOCX file.");
     if (f.size > MAX) return setLocalErr("File is larger than 5 MB.");
     setFile(f);
   };
@@ -24,62 +25,63 @@ export default function UploadZone({ onAnalyze, loading, error }) {
   const msg = localErr || error;
 
   return (
-    <div className="glass p-6 md:p-8 text-left">
-      {/* Drop area */}
-      <motion.div
-        whileHover={{ scale: 1.01 }}
-        onClick={() => input.current.click()}
-        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]); }}
-        className={`cursor-pointer rounded-2xl border-2 border-dashed p-10 text-center transition-all duration-300 ${
-          drag ? "border-neon-cyan bg-neon-cyan/10 shadow-glow" : "border-neon-violet/40 hover:border-neon-cyan"
-        }`}
-      >
-        <input ref={input} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden
-               onChange={(e) => pick(e.target.files[0])} />
-        <AnimatePresence mode="wait">
+    <div className="card p-6 space-y-5">
+      {/* Step 1 */}
+      <div>
+        <p className="text-sm font-semibold mb-2">1. Upload your resume</p>
+        <div
+          onClick={() => input.current.click()}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]); }}
+          className={`cursor-pointer rounded-lg border border-dashed px-6 py-8 text-center transition-colors ${
+            drag ? "border-brand bg-[var(--soft)]" : "border-[var(--card-border)] hover:bg-[var(--soft)]"
+          }`}
+        >
+          <input ref={input} type="file" hidden onChange={(e) => pick(e.target.files[0])}
+                 accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
           {file ? (
-            <motion.div key="f" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                        className="flex items-center justify-center gap-3">
-              <FileText className="text-neon-cyan" />
-              <span className="font-semibold">{file.name}</span>
-              <span className="text-muted text-sm">({(file.size / 1024).toFixed(0)} KB)</span>
-              <button onClick={(e) => { e.stopPropagation(); setFile(null); }}
-                      className="p-1 rounded-full hover:bg-red-500/20" aria-label="Remove file">
+            <div className="flex items-center justify-center gap-3">
+              <FileText className="text-brand" size={22} />
+              <span className="font-medium">{file.name}</span>
+              <span className="text-muted text-sm">{kb(file.size)}</span>
+              <button onClick={(e) => { e.stopPropagation(); setFile(null); }} aria-label="Remove file"
+                      className="p-1 rounded-full hover:bg-[var(--track)]">
                 <X size={16} />
               </button>
-            </motion.div>
+            </div>
           ) : (
-            <motion.div key="e" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              <UploadCloud size={44} className="mx-auto text-neon-violet animate-float" />
-              <p className="mt-3 font-semibold">Drop your resume (PDF or DOCX) here, or click to browse</p>
-              <p className="text-sm text-muted mt-1">Max 5 MB · processed in memory, never stored</p>
-            </motion.div>
+            <>
+              <UploadCloud size={32} className="mx-auto text-brand" />
+              <p className="mt-2 font-medium">Drag a file here, or <span className="text-brand">browse</span></p>
+              <p className="text-sm text-muted mt-1">PDF or DOCX, up to 5 MB</p>
+            </>
           )}
-        </AnimatePresence>
-      </motion.div>
+        </div>
+      </div>
 
-      {/* Optional inputs */}
-      <div className="grid md:grid-cols-3 gap-4 mt-5">
-        <input value={title} onChange={(e) => setTitle(e.target.value)}
-               placeholder="Target job title (e.g. Software Engineer)"
-               className="glass px-4 py-3 text-sm bg-transparent outline-none focus:shadow-glow md:col-span-1" />
-        <textarea value={jd} onChange={(e) => setJd(e.target.value)} rows={3}
-                  placeholder="Paste job description (optional, improves keyword match)"
-                  className="glass px-4 py-3 text-sm bg-transparent outline-none focus:shadow-glow md:col-span-2 resize-none" />
+      {/* Step 2 */}
+      <div>
+        <p className="text-sm font-semibold mb-2">2. Target job <span className="font-normal text-muted">(optional)</span></p>
+        <input className="input mb-3" value={title} onChange={(e) => setTitle(e.target.value)}
+               placeholder="Job title, for example Software Engineer" />
+        <textarea className="input resize-none" rows={4} value={jd} onChange={(e) => setJd(e.target.value)}
+                  placeholder="Paste the job description for a keyword match that is specific to this job" />
       </div>
 
       {msg && (
-        <p className="mt-4 flex items-center gap-2 text-sm text-band-red">
+        <p className="flex items-center gap-2 text-sm" style={{ color: "rgb(var(--red))" }}>
           <AlertCircle size={16} /> {msg}
         </p>
       )}
 
-      <button disabled={!file || loading} onClick={() => onAnalyze(file, jd, title)}
-              className="btn-neon w-full mt-5 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
-        {loading ? <><Loader2 className="animate-spin" size={18} /> Analyzing...</> : "Analyze Resume"}
-      </button>
+      <div className="flex items-center gap-4">
+        <button disabled={!file || loading} onClick={() => onAnalyze(file, jd, title)}
+                className="btn-primary flex items-center gap-2">
+          {loading ? <><Loader2 className="animate-spin" size={16} /> Analyzing...</> : "Analyze resume"}
+        </button>
+        <p className="text-xs text-muted">Processed on this computer. Your file is not stored.</p>
+      </div>
     </div>
   );
 }

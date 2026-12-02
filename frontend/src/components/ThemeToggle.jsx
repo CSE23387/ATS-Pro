@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Sun, Moon } from "lucide-react";
 
-/* Toggles the "dark" class on <html> and remembers the choice in the browser. */
+/* Light/dark switch. Light is the default; the choice is remembered in this browser only. */
 export default function ThemeToggle() {
   const [dark, setDark] = useState(() => {
     try {
-      const saved = localStorage.getItem("theme");
-      if (saved) return saved === "dark";
-    } catch {}
-    return true; // default: dark (futuristic look)
+      return localStorage.getItem("theme") === "dark";
+    } catch {
+      return false;
+    }
   });
 
   useEffect(() => {
@@ -21,10 +21,11 @@ export default function ThemeToggle() {
   return (
     <button
       onClick={() => setDark(!dark)}
-      aria-label="Toggle theme"
-      className="glass p-2.5 hover:shadow-glow transition-all duration-300 hover:scale-110"
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+      title={dark ? "Light mode" : "Dark mode"}
+      className="w-9 h-9 rounded-full flex items-center justify-center border border-[var(--card-border)] hover:bg-[var(--soft)] transition-colors"
     >
-      {dark ? <Sun size={20} className="text-amber-300" /> : <Moon size={20} className="text-indigo-500" />}
+      {dark ? <Sun size={17} /> : <Moon size={17} />}
     </button>
   );
 }
