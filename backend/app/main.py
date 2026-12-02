@@ -9,6 +9,8 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 
+from . import rewrite as rw
+
 from .auth import current_user_optional
 from .auth import router as auth_router
 from .db import Scan, User, get_db, init_db
@@ -103,3 +105,14 @@ class WhatIfIn(BaseModel):
 def whatif(request: Request, body: WhatIfIn) -> dict:
     """Live-score a single edited bullet (text only, nothing stored)."""
     return score_bullet(body.text[:600])
+
+@app.get("/api/rewrite/status")
+def rewrite_status() -> dict:
+    return {"enabled": rw.ENABLED}
+
+
+@app.post("/api/rewrite")
+@limiter.limit("10/minute")
+def rewrite_bullet(request: Request, body: WhatIfIn) -> dict:
+    """Local-model rewrite of one bullet (text only, nothing stored)."""
+    return {"text": rw.rewrite(body.text[:600])}
