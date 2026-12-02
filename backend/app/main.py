@@ -22,6 +22,9 @@ from .scoring import run_analysis
 from .tiers import consume, usage
 from .whatif import score_bullet
 
+from typing import List
+from . import ranking
+
 app = FastAPI(title="Resume ATS Checker", version="1.0.0")
 
 # Rate limit by client IP (in-memory counters, no storage needed)
@@ -116,3 +119,54 @@ def rewrite_status() -> dict:
 def rewrite_bullet(request: Request, body: WhatIfIn) -> dict:
     """Local-model rewrite of one bullet (text only, nothing stored)."""
     return {"text": rw.rewrite(body.text[:600])}
+
+@app.post("/api/rank/score")
+@limiter.limit("30/minute")
+def rank_score(
+    request: Request,
+    files: List[UploadFile] = File(...),
+    jd: str = Form(""),
+    job_title: str = Form(""),
+    must_skills: str = Form(""),      # comma separated, e.g. "python, sql"
+    min_years: float = Form(0),
+    min_degree: str = Form("any"),    # any | diploma | bachelor | master | phd
+) -> dict:
+    """Score one batch (max 15 files) against the job rules. Fast mode: no page images. Nothing stored."""
+    if len(files) > 15:
+        raise HTTPException(status_code=400, detail="Send at most 15 files per batch.")
+    rules = ranking.Rules(jd=jd[:20000], job_title=job_title[:80], min_years=max(0.0, min(min_years, 40.0)),
+                          must_skills=[s.strip() for s in must_skills.split(",") if s.strip()][:15],
+                          min_degree=min_degree)
+    prep = ranking.prepare(rules)          # JD keywords built once per batch
+    out = []
+    for f in files:
+        name = (f.filename or "file")[:80]
+        try:
+            data = f.file.read(MAX_BYTES + 1)
+            parsed = parse_docx(data, False) if is_docx(data) else parse_pdf(data, False)
+            r = ranking.evaluate(parsed, prep, rules)
+            r["file"] = name
+            out.append(r)
+        except PDFError as e:
+            out.append({"file": name, "error": str(e)})
+        except Exception:
+            out.append({"file": name, "error": "Could not process this file."})
+    return {"results": out, "jd_used": prep["jd_used"]}
+
+
+class FinalizeIn(BaseModel):
+    results: List[dict]
+    top_n: int = 10
+    strict: bool = True
+
+
+@app.post("/api/rank/finalize")
+@limiter.limit("60/minute")
+def rank_finalize(request: Request, body: FinalizeIn) -> dict:
+    """Sort all scored candidates, mark the Top-N as selected. Receives scores only (no resumes)."""
+    good = [r for r in body.results if "error" not in r]
+    bad = [r for r in body.results if "error" in r]
+    ranked = ranking.rank(good, max(1, min(body.top_n, 500)), body.strict)
+    return {"ranked": ranked, "failed": bad,
+            "summary": {"total": len(body.results), "ranked": len(ranked), "failed": len(bad),
+                        "eligible": sum(r["eligible"] for r in ranked), "selected": sum(r["selected"] for r in ranked)}}

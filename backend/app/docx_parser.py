@@ -36,7 +36,7 @@ def _rows(doc) -> List[tuple]:
     return out
 
 
-def parse_docx(data: bytes) -> Parsed:
+def parse_docx(data: bytes, render: bool = True) -> Parsed:
     if not data:
         raise PDFError("The file is empty.")
     if len(data) > MAX_BYTES:
@@ -65,11 +65,14 @@ def parse_docx(data: bytes) -> Parsed:
         y -= 3
     c.save()
 
-    parsed = parse_pdf(buf.getvalue())  # raises PDFError if there is almost no text
+    parsed = parse_pdf(buf.getvalue(), render)  # raises PDFError if there is almost no text
 
     # Real facts from the DOCX itself
     parsed.table_count = len(doc.tables)
     parsed.image_count = len(doc.inline_shapes)
-    parsed.links = [r.target_ref for r in doc.part.rels.values()
-                    if r.reltype.endswith("/hyperlink")]
+    parsed.links = [
+        r.target_ref
+        for r in doc.part.rels.values()
+        if (r.reltype or "").endswith("/hyperlink")
+    ]
     return parsed

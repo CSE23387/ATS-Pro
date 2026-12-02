@@ -11,6 +11,7 @@ import KeywordMatrix from "./components/KeywordMatrix";
 import WhatIf from "./components/WhatIf";
 import Compare from "./components/Compare";
 import LoadingOverlay from "./components/LoadingOverlay";
+import RecruiterUpload from "./components/RecruiterUpload";
 import AuthModal from "./components/AuthModal";
 import AccountPanel from "./components/AccountPanel";
 import { useAuth } from "./lib/auth";
@@ -27,6 +28,8 @@ export default function App() {
   const [resolved, setResolved] = useState(new Set());
   const [activeId, setActiveId] = useState(null);
   const [prev, setPrev] = useState(null); // previous scan, kept for before/after
+  const [mode, setMode] = useState("single"); // single | bulk
+  const [bulk, setBulk] = useState(null); // ranking result (table comes in the next step)
 
   const run = async (file, jd, title) => {
     setLoading(true);
@@ -143,7 +146,37 @@ export default function App() {
                   Previous score: {prev.overall}. Upload your improved resume to see the comparison.
                 </p>
               )}
-              <UploadZone onAnalyze={run} loading={loading} error={error} />
+              <div className="flex justify-center gap-2 mb-5">
+                {[
+                  ["single", "Single resume"],
+                  ["bulk", "Recruiter: bulk ranking"],
+                ].map(([k, l]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setMode(k)}
+                    className={`glass px-4 py-2 text-sm ${mode === k ? "shadow-glow text-neon-cyan" : ""}`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+              {mode === "single" ? (
+                <UploadZone onAnalyze={run} loading={loading} error={error} />
+              ) : bulk ? (
+                <div className="glass p-6 text-center">
+                  <p className="font-semibold">
+                    Ranked {bulk?.res?.summary?.ranked ?? 0} of {bulk?.res?.summary?.total ?? 0} resumes (
+                    {bulk?.res?.summary?.selected ?? 0} selected, {bulk?.res?.summary?.failed ?? 0} could not be read)
+                  </p>
+                  <p className="text-sm text-muted mt-1">The results table arrives in the next step.</p>
+                  <button type="button" className="glass px-4 py-2 text-sm mt-4" onClick={() => setBulk(null)}>
+                    Back
+                  </button>
+                </div>
+              ) : (
+                <RecruiterUpload onDone={(res, topN) => setBulk({ res, topN })} />
+              )}
             </motion.div>
           ) : (
             <motion.div
