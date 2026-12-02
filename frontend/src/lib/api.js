@@ -1,7 +1,7 @@
-// Talks to the FastAPI backend. Nothing is stored; the file goes straight to /api/analyze.
+/* Talks to the FastAPI backend. Nothing is stored; the file goes straight to /api/analyze. */
 const API = "http://127.0.0.1:8000";
 
-export async function analyzeResume(file, jd = "", jobTitle = "") {
+export async function analyzeResume(file, jd = "", jobTitle = "", token = "") {
   const form = new FormData();
   form.append("file", file);
   form.append("jd", jd);
@@ -9,7 +9,11 @@ export async function analyzeResume(file, jd = "", jobTitle = "") {
 
   let res;
   try {
-    res = await fetch(`${API}/api/analyze`, { method: "POST", body: form });
+    res = await fetch(`${API}/api/analyze`, {
+      method: "POST",
+      body: form,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
   } catch {
     throw new Error("Cannot reach the server. Is the backend running?");
   }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldCheck, RotateCcw, FileJson, FileDown } from "lucide-react";
+import { ShieldCheck, RotateCcw, FileJson, FileDown, UserCircle, LogIn } from "lucide-react";
 import ThemeToggle from "./components/ThemeToggle";
 import UploadZone from "./components/UploadZone";
 import Gauge from "./components/Gauge";
@@ -11,10 +11,16 @@ import KeywordMatrix from "./components/KeywordMatrix";
 import WhatIf from "./components/WhatIf";
 import Compare from "./components/Compare";
 import LoadingOverlay from "./components/LoadingOverlay";
+import AuthModal from "./components/AuthModal";
+import AccountPanel from "./components/AccountPanel";
+import { useAuth } from "./lib/auth";
 import { analyzeResume, bandColor } from "./lib/api";
 import { exportJSON, exportPDF } from "./lib/export";
 
 export default function App() {
+  const { user, meter, token, refreshMeter } = useAuth();
+  const [showAuth, setShowAuth] = useState(false);
+  const [showAcct, setShowAcct] = useState(false);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -26,8 +32,9 @@ export default function App() {
     setLoading(true);
     setError("");
     try {
-      const nextResult = await analyzeResume(file, jd, title);
+      const nextResult = await analyzeResume(file, jd, title, token);
       setResult(nextResult);
+      refreshMeter();
       setResolved(new Set());
       setActiveId(null);
     } catch (e) {
@@ -88,6 +95,28 @@ export default function App() {
                 <RotateCcw size={16} /> New scan
               </button>
             </>
+          )}
+          {meter && meter.tier !== "guest" && (
+            <span className="glass px-3 py-2 text-xs font-semibold text-neon-cyan">
+              {meter.tier === "pro" ? "PRO · unlimited" : `${meter.remaining}/${meter.limit} scans left`}
+            </span>
+          )}
+          {user ? (
+            <button
+              type="button"
+              onClick={() => setShowAcct(true)}
+              className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow"
+            >
+              <UserCircle size={16} /> Account
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowAuth(true)}
+              className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow"
+            >
+              <LogIn size={16} /> Log in
+            </button>
           )}
           <ThemeToggle />
         </div>
@@ -165,6 +194,9 @@ export default function App() {
           )}
         </AnimatePresence>
       </main>
+
+      <AnimatePresence>{showAuth && <AuthModal onClose={() => setShowAuth(false)} />}</AnimatePresence>
+      <AnimatePresence>{showAcct && user && <AccountPanel onClose={() => setShowAcct(false)} />}</AnimatePresence>
     </div>
   );
 }

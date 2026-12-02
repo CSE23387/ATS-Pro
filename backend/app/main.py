@@ -1,19 +1,31 @@
 """FastAPI entry point. v1: /api/health and /api/analyze (in-memory, nothing stored)."""
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
+from sqlalchemy.orm import Session
 
+from .auth import current_user_optional
 from .auth import router as auth_router
-from .db import init_db
+from .db import Scan, User, get_db, init_db
 from .docx_parser import is_docx, parse_docx
 from .parser import MAX_BYTES, PDFError, parse_pdf
+from .routes_extra import router as extra_router
 from .schemas import AnalyzeResponse
 from .scoring import run_analysis
+from .tiers import consume, usage
 from .whatif import score_bullet
 
 app = FastAPI(title="Resume ATS Checker", version="1.0.0")
+
+# Rate limit by client IP (in-memory counters, no storage needed)
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # Allow the Vite dev server (React) to call this API
 app.add_middleware(
@@ -25,6 +37,7 @@ app.add_middleware(
 
 init_db()  # creates ats.db tables on first run
 app.include_router(auth_router)
+app.include_router(extra_router)
 
 
 @app.get("/api/health")
@@ -34,20 +47,51 @@ def health() -> dict:
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)
+@limiter.limit("10/minute")
 async def analyze(
+    request: Request,
     file: UploadFile = File(...),
     jd: Optional[str] = Form(""),
     job_title: Optional[str] = Form(""),
+    user: Optional[User] = Depends(current_user_optional),
+    db: Session = Depends(get_db),
 ) -> dict:
-    """Read the upload into memory, parse, score, return JSON. No disk writes."""
-    data = await file.read(MAX_BYTES + 1)  # read at most 5 MB + 1 byte
+    """Parse + score in memory. Logged-in users are metered and get a history row (scores only)."""
+    data = await file.read(MAX_BYTES + 1)
     try:
         parsed = parse_docx(data) if is_docx(data) else parse_pdf(data)
     except PDFError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception:
-        raise HTTPException(status_code=500, detail="Unexpected error while reading the PDF.")
-    return run_analysis(parsed, jd or "", job_title or "")
+        raise HTTPException(status_code=500, detail="Unexpected error while reading the file.")
+
+    if user:
+        consume(user, db)  # raises 402 if quota is used up
+
+    result = run_analysis(parsed, jd or "", job_title or "")
+
+    if user:
+        s = result.get("scores") or {}
+        db.add(
+            Scan(
+                user_id=user.id,
+                filename=(file.filename or "")[:80],
+                job_title=(job_title or "")[:60],
+                overall=result["overall"],
+                band=result["band"],
+                issue_count=len(result["issues"]),
+                **s,
+            )
+        )
+        db.commit()
+        result["tier"] = user.tier
+    return result
+
+
+@app.get("/api/usage")
+def get_usage(user: Optional[User] = Depends(current_user_optional)) -> dict:
+    """Scan meter for the header badge (guests: unlimited demo mode)."""
+    return usage(user) if user else {"tier": "guest", "used": 0, "limit": 0, "remaining": -1}
 
 
 class WhatIfIn(BaseModel):
@@ -55,6 +99,7 @@ class WhatIfIn(BaseModel):
 
 
 @app.post("/api/whatif")
-def whatif(body: WhatIfIn) -> dict:
+@limiter.limit("60/minute")
+def whatif(request: Request, body: WhatIfIn) -> dict:
     """Live-score a single edited bullet (text only, nothing stored)."""
     return score_bullet(body.text[:600])
