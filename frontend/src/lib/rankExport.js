@@ -19,7 +19,7 @@ export function exportCSV(rows, names, selected, onlySelected = true) {
     r.candidate.linkedin, r.candidate.github, r.candidate.degree, r.candidate.experience_years, r.score,
     r.eligible ? "Yes" : "No", r.reasons.join("; "), r.matched.join(", "), r.missing.join(", "), r.file,
   ]);
-  const csv = "\uFEFF" + [head, ...body].map((row) => row.map(cell).join(",")).join("\r\n"); // BOM = Excel-friendly
+  const csv = "\uFEFF" + [head, ...body].map((row) => row.map(cell).join(",")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   a.download = onlySelected ? "shortlist.csv" : "all-candidates.csv";

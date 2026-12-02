@@ -12,6 +12,7 @@ import WhatIf from "./components/WhatIf";
 import Compare from "./components/Compare";
 import LoadingOverlay from "./components/LoadingOverlay";
 import RecruiterUpload from "./components/RecruiterUpload";
+import ResultsTable from "./components/ResultsTable";
 import AuthModal from "./components/AuthModal";
 import AccountPanel from "./components/AccountPanel";
 import { useAuth } from "./lib/auth";
@@ -29,7 +30,7 @@ export default function App() {
   const [activeId, setActiveId] = useState(null);
   const [prev, setPrev] = useState(null); // previous scan, kept for before/after
   const [mode, setMode] = useState("single"); // single | bulk
-  const [bulk, setBulk] = useState(null); // ranking result (table comes in the next step)
+  const [bulk, setBulk] = useState(null); // recruiter ranking result
 
   const run = async (file, jd, title) => {
     setLoading(true);
@@ -71,7 +72,7 @@ export default function App() {
           <ShieldCheck className="text-neon-cyan" /> ResumeATS
         </div>
         <div className="flex items-center gap-3">
-          {result && (
+          {result && !bulk && (
             <>
               <button
                 type="button"
@@ -127,7 +128,13 @@ export default function App() {
 
       <main className="relative z-10 max-w-6xl mx-auto px-6 pb-16">
         <AnimatePresence mode="wait">
-          {!result ? (
+          {bulk ? (
+            /* Recruiter results table */
+            <motion.div key="bulk" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <ResultsTable res={bulk.res} topN={bulk.topN} onBack={() => setBulk(null)} />
+            </motion.div>
+          ) : !result ? (
+            /* Upload screen (single resume or recruiter folder) */
             <motion.div
               key="up"
               initial={{ opacity: 0, y: 20 }}
@@ -163,22 +170,12 @@ export default function App() {
               </div>
               {mode === "single" ? (
                 <UploadZone onAnalyze={run} loading={loading} error={error} />
-              ) : bulk ? (
-                <div className="glass p-6 text-center">
-                  <p className="font-semibold">
-                    Ranked {bulk?.res?.summary?.ranked ?? 0} of {bulk?.res?.summary?.total ?? 0} resumes (
-                    {bulk?.res?.summary?.selected ?? 0} selected, {bulk?.res?.summary?.failed ?? 0} could not be read)
-                  </p>
-                  <p className="text-sm text-muted mt-1">The results table arrives in the next step.</p>
-                  <button type="button" className="glass px-4 py-2 text-sm mt-4" onClick={() => setBulk(null)}>
-                    Back
-                  </button>
-                </div>
               ) : (
                 <RecruiterUpload onDone={(res, topN) => setBulk({ res, topN })} />
               )}
             </motion.div>
           ) : (
+            /* Single-resume report */
             <motion.div
               key="res"
               initial={{ opacity: 0 }}

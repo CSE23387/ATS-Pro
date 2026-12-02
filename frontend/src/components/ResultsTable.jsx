@@ -1,16 +1,19 @@
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Download, FileDown, Search, ChevronDown, CheckCircle2, AlertTriangle, Mail, Phone, Linkedin, Github } from "lucide-react";
+import { ArrowLeft, Download, FileDown, Search, ChevronDown, CheckCircle2, AlertTriangle, Mail, Phone, Link2 } from "lucide-react";
 import { bandColor } from "../lib/api";
 import { exportCSV, exportShortlistPDF } from "../lib/rankExport";
 
 const LABEL = { keywords: "Keyword fit", experience: "Experience fit", impact: "Impact & verbs", quality: "Resume quality" };
 
 /* Props: res ({ranked, failed, summary}), topN, jobTitle, onBack() */
-export default function ResultsTable({ res, topN, jobTitle, onBack }) {
-  const { ranked, failed, summary } = res;
+export default function ResultsTable({ res, topN, jobTitle = "", onBack }) {
+  const ranked = res?.ranked ?? [];
+  const failed = res?.failed ?? [];
+  const summary = res?.summary ?? { total: 0, ranked: 0, eligible: 0 };
+
   const [selected, setSelected] = useState(() => new Set(ranked.filter((r) => r.selected).map((r) => r.file)));
-  const [names, setNames] = useState({});          // recruiter's name corrections
+  const [names, setNames] = useState({});
   const [open, setOpen] = useState(null);
   const [q, setQ] = useState("");
   const [onlySel, setOnlySel] = useState(false);
@@ -31,9 +34,11 @@ export default function ResultsTable({ res, topN, jobTitle, onBack }) {
 
   return (
     <div className="space-y-5">
-      {/* Summary + actions */}
+      {/* Summary and actions */}
       <div className="glass p-5 flex flex-wrap items-center gap-4">
-        <button onClick={onBack} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow"><ArrowLeft size={16} /> New batch</button>
+        <button onClick={onBack} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow">
+          <ArrowLeft size={16} /> New batch
+        </button>
         <div className="flex-1 min-w-[220px]">
           <p className="font-semibold">Ranked {summary.ranked} of {summary.total} resumes</p>
           <p className="text-xs text-muted">
@@ -73,7 +78,7 @@ export default function ResultsTable({ res, topN, jobTitle, onBack }) {
         </label>
       </div>
 
-      {/* Table */}
+      {/* Rows */}
       <div className="space-y-2">
         {rows.map((r, idx) => {
           const sel = selected.has(r.file);
@@ -97,15 +102,17 @@ export default function ResultsTable({ res, topN, jobTitle, onBack }) {
                 </span>
                 <div className="w-24">
                   <p className="text-right font-bold" style={{ color: bandColor(r.score) }}>{r.score}</p>
-                  <div className="h-1.5 rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${r.score}%`, background: bandColor(r.score) }} /></div>
+                  <div className="h-1.5 rounded-full bg-white/10">
+                    <div className="h-full rounded-full" style={{ width: `${r.score}%`, background: bandColor(r.score) }} />
+                  </div>
                 </div>
                 <ChevronDown size={16} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
               </div>
 
               <AnimatePresence initial={false}>
                 {isOpen && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-                              className="overflow-hidden">
+                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                     <div className="px-4 pb-4 grid md:grid-cols-2 gap-5 text-sm">
                       <div className="space-y-3">
                         <label className="block text-xs text-muted">Name (correct it if the guess is wrong)
@@ -115,8 +122,8 @@ export default function ResultsTable({ res, topN, jobTitle, onBack }) {
                         <div className="space-y-1 text-muted">
                           {r.candidate.email && <p className="flex items-center gap-2"><Mail size={14} /> {r.candidate.email}</p>}
                           {r.candidate.phone && <p className="flex items-center gap-2"><Phone size={14} /> {r.candidate.phone}</p>}
-                          {r.candidate.linkedin && <p className="flex items-center gap-2"><Linkedin size={14} /> {r.candidate.linkedin}</p>}
-                          {r.candidate.github && <p className="flex items-center gap-2"><Github size={14} /> {r.candidate.github}</p>}
+                          {r.candidate.linkedin && <p className="flex items-center gap-2"><Link2 size={14} /> {r.candidate.linkedin}</p>}
+                          {r.candidate.github && <p className="flex items-center gap-2"><Link2 size={14} /> {r.candidate.github}</p>}
                           <p>Education: {r.candidate.education.join(" | ") || "not found"}</p>
                           <p className="text-xs">File: {r.file}</p>
                         </div>
@@ -131,7 +138,9 @@ export default function ResultsTable({ res, topN, jobTitle, onBack }) {
                         {Object.entries(r.breakdown).map(([k, v]) => (
                           <div key={k}>
                             <p className="text-xs flex justify-between"><span>{LABEL[k]} (weight {v.weight}%)</span><b>{v.score}</b></p>
-                            <div className="h-1.5 rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-neon-cyan to-neon-violet" style={{ width: `${v.score}%` }} /></div>
+                            <div className="h-1.5 rounded-full bg-white/10">
+                              <div className="h-full rounded-full bg-gradient-to-r from-neon-cyan to-neon-violet" style={{ width: `${v.score}%` }} />
+                            </div>
                           </div>
                         ))}
                         <div className="flex flex-wrap gap-1.5 pt-1">
