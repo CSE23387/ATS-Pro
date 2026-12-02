@@ -132,7 +132,7 @@ def rewrite_bullet(request: Request, body: WhatIfIn) -> dict:
 
 
 @app.post("/api/rank/score")
-@limiter.limit("30/minute")
+@limiter.limit("120/minute")
 def rank_score(
     request: Request,
     files: List[UploadFile] = File(...),
@@ -187,9 +187,11 @@ class FinalizeIn(BaseModel):
 @limiter.limit("60/minute")
 def rank_finalize(request: Request, body: FinalizeIn) -> dict:
     """Sort all scored candidates, mark the Top-N as selected. Receives scores only (no resumes)."""
+    if len(body.results) > 1000:
+        raise HTTPException(status_code=400, detail="At most 1000 resumes can be ranked at once.")
     good = [r for r in body.results if "error" not in r]
     bad = [r for r in body.results if "error" in r]
-    ranked = ranking.rank(good, max(1, min(body.top_n, 500)), body.strict)
+    ranked = ranking.rank(good, max(1, min(body.top_n, 1000)), body.strict)
     return {
         "ranked": ranked,
         "failed": bad,
