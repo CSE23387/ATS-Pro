@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldCheck, RotateCcw, FileJson, FileDown, UserCircle, LogIn } from "lucide-react";
+import { ShieldCheck, RotateCcw, FileJson, FileDown, UserCircle, LogIn, AlertTriangle } from "lucide-react";
 import ThemeToggle from "./components/ThemeToggle";
 import UploadZone from "./components/UploadZone";
 import Gauge from "./components/Gauge";
 import SubScores from "./components/SubScores";
+import TailorPlan from "./components/TailorPlan";
 import ResumePreview from "./components/ResumePreview";
 import IssuePanel from "./components/IssuePanel";
 import KeywordMatrix from "./components/KeywordMatrix";
@@ -13,6 +14,7 @@ import Compare from "./components/Compare";
 import LoadingOverlay from "./components/LoadingOverlay";
 import RecruiterUpload from "./components/RecruiterUpload";
 import ResultsTable from "./components/ResultsTable";
+import ATSSimulator from "./components/ATSSimulator";
 import AuthModal from "./components/AuthModal";
 import AccountPanel from "./components/AccountPanel";
 import { useAuth } from "./lib/auth";
@@ -31,18 +33,20 @@ export default function App() {
   const [prev, setPrev] = useState(null); // previous scan, kept for before/after
   const [mode, setMode] = useState("single"); // single | bulk
   const [bulk, setBulk] = useState(null); // recruiter ranking result
+  const [notResume, setNotResume] = useState(null); // gate result when a file does not look like a resume
 
-  const run = async (file, jd, title) => {
+  const run = async (file, jd, title, force = false) => {
     setLoading(true);
     setError("");
+    setNotResume(null);
     try {
-      const nextResult = await analyzeResume(file, jd, title, token);
-      setResult(nextResult);
+      setResult(await analyzeResume(file, jd, title, token, force));
       refreshMeter();
       setResolved(new Set());
       setActiveId(null);
     } catch (e) {
-      setError(e?.message || "Failed to analyze resume.");
+      if (e.doc) setNotResume({ ...e.doc, args: [file, jd, title] });
+      else setError(e.message);
     } finally {
       setLoading(false);
     }
@@ -129,7 +133,6 @@ export default function App() {
       <main className="relative z-10 max-w-6xl mx-auto px-6 pb-16">
         <AnimatePresence mode="wait">
           {bulk ? (
-            /* Recruiter results table */
             <motion.div key="bulk" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <ResultsTable res={bulk.res} topN={bulk.topN} onBack={() => setBulk(null)} />
             </motion.div>
@@ -168,6 +171,27 @@ export default function App() {
                   </button>
                 ))}
               </div>
+              {notResume && mode === "single" && (
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+                            className="glass p-5 mb-5 text-left border border-band-amber/60">
+                  <p className="font-semibold flex items-center gap-2 text-band-amber">
+                    <AlertTriangle size={18} /> This does not look like a resume
+                  </p>
+                  <p className="text-sm mt-2">
+                    Detected: <b>{notResume.type}</b> (resume confidence {notResume.confidence}%)
+                  </p>
+                  {notResume.missing?.length > 0 && (
+                    <p className="text-sm text-muted mt-1">Missing: {notResume.missing.slice(0, 3).join("; ")}.</p>
+                  )}
+                  {notResume.found?.length > 0 && (
+                    <p className="text-sm text-muted mt-1">Found: {notResume.found.join("; ")}.</p>
+                  )}
+                  <div className="flex gap-3 mt-4">
+                    <button className="glass px-4 py-2 text-sm" onClick={() => setNotResume(null)}>Choose another file</button>
+                    <button className="btn-neon !py-2 text-sm" onClick={() => run(...notResume.args, true)}>Analyze anyway</button>
+                  </div>
+                </motion.div>
+              )}
               {mode === "single" ? (
                 <UploadZone onAnalyze={run} loading={loading} error={error} />
               ) : (
@@ -200,6 +224,7 @@ export default function App() {
               {prev && <Compare prev={prev} now={result} onClose={() => setPrev(null)} />}
 
               <SubScores scores={result.scores} />
+              <TailorPlan plan={result.tailor} />
 
               <div className="grid lg:grid-cols-2 gap-6 items-start">
                 <ResumePreview
@@ -217,6 +242,8 @@ export default function App() {
                   onSelect={setActiveId}
                 />
               </div>
+
+              <ATSSimulator view={result.ats_view} />
 
               <KeywordMatrix keywords={result.keywords} />
               <WhatIf />

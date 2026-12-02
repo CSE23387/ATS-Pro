@@ -58,3 +58,6 @@ class AnalyzeResponse(BaseModel):
     stats: Dict[str, object]
     pages: List[PageInfo]
     tier: str = "free"
+    doc: Optional[Dict[str, object]] = None        # resume-gate result (confidence, type, reasons)
+    ats_view: Optional[Dict[str, object]] = None   # what an ATS parser extracted (simulator)
+    tailor: Optional[Dict[str, object]] = None     # ranked edits with estimated gain

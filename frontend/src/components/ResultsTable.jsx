@@ -44,8 +44,8 @@ export default function ResultsTable({ res, topN, jobTitle = "", onBack }) {
           <p className="text-xs text-muted">
             {summary.eligible} eligible | {selected.size} selected (Top {topN} suggested) |{" "}
             {failed.length > 0 ? (
-              <button className="underline" onClick={() => setShowFailed(!showFailed)}>{failed.length} could not be read</button>
-            ) : "0 could not be read"}
+              <button className="underline" onClick={() => setShowFailed(!showFailed)}>{failed.length} skipped or unreadable</button>
+            ) : "0 skipped or unreadable"}
           </p>
         </div>
         <button onClick={() => exportCSV(ranked, names, selected, true)} className="glass px-3 py-2 text-sm flex items-center gap-2 hover:shadow-glow">
@@ -61,7 +61,7 @@ export default function ResultsTable({ res, topN, jobTitle = "", onBack }) {
 
       {showFailed && (
         <div className="glass p-4 text-sm">
-          <p className="font-semibold mb-2">Files that could not be read</p>
+          <p className="font-semibold mb-2">Skipped or unreadable files</p>
           {failed.map((f) => <p key={f.file} className="text-muted"><b>{f.file}</b>: {f.error}</p>)}
         </div>
       )}
@@ -94,6 +94,9 @@ export default function ResultsTable({ res, topN, jobTitle = "", onBack }) {
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold truncate">{label(r) || <span className="text-muted italic">(name not found)</span>}</p>
                   <p className="text-xs text-muted truncate">{r.candidate.email || r.file}</p>
+                  {r.doc?.level === "uncertain" && (
+                    <p className="text-xs text-band-amber">Check: may not be a resume ({r.doc.confidence}%)</p>
+                  )}
                 </div>
                 <span className="hidden md:block text-xs text-muted w-28 text-right">{r.candidate.degree}<br />{r.candidate.experience_years} yrs</span>
                 <span className={`hidden sm:flex items-center gap-1 text-xs ${r.eligible ? "text-band-green" : "text-band-amber"}`}

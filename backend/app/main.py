@@ -1,5 +1,5 @@
 """FastAPI entry point. v1: /api/health and /api/analyze (in-memory, nothing stored)."""
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,11 +9,14 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 
+from . import tailor
+from . import ats_view
+from . import ranking
 from . import rewrite as rw
-
 from .auth import current_user_optional
 from .auth import router as auth_router
 from .db import Scan, User, get_db, init_db
+from .doctype import classify
 from .docx_parser import is_docx, parse_docx
 from .parser import MAX_BYTES, PDFError, parse_pdf
 from .routes_extra import router as extra_router
@@ -21,9 +24,6 @@ from .schemas import AnalyzeResponse
 from .scoring import run_analysis
 from .tiers import consume, usage
 from .whatif import score_bullet
-
-from typing import List
-from . import ranking
 
 app = FastAPI(title="Resume ATS Checker", version="1.0.0")
 
@@ -58,6 +58,7 @@ async def analyze(
     file: UploadFile = File(...),
     jd: Optional[str] = Form(""),
     job_title: Optional[str] = Form(""),
+    force: bool = Form(False),          # "Analyze anyway" for files that do not look like resumes
     user: Optional[User] = Depends(current_user_optional),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -70,10 +71,18 @@ async def analyze(
     except Exception:
         raise HTTPException(status_code=500, detail="Unexpected error while reading the file.")
 
+    doc = classify(parsed)
+    if not doc["is_resume"] and not force:
+        # Checked BEFORE metering, so a rejected file does not use up a free scan
+        raise HTTPException(status_code=422, detail={"code": "not_resume", **doc})
+
     if user:
         consume(user, db)  # raises 402 if quota is used up
 
     result = run_analysis(parsed, jd or "", job_title or "")
+    result["doc"] = doc
+    result["ats_view"] = ats_view.build(parsed)
+    result["tailor"] = tailor.build(result)
 
     if user:
         s = result.get("scores") or {}
@@ -109,6 +118,7 @@ def whatif(request: Request, body: WhatIfIn) -> dict:
     """Live-score a single edited bullet (text only, nothing stored)."""
     return score_bullet(body.text[:600])
 
+
 @app.get("/api/rewrite/status")
 def rewrite_status() -> dict:
     return {"enabled": rw.ENABLED}
@@ -119,6 +129,7 @@ def rewrite_status() -> dict:
 def rewrite_bullet(request: Request, body: WhatIfIn) -> dict:
     """Local-model rewrite of one bullet (text only, nothing stored)."""
     return {"text": rw.rewrite(body.text[:600])}
+
 
 @app.post("/api/rank/score")
 @limiter.limit("30/minute")
@@ -134,9 +145,13 @@ def rank_score(
     """Score one batch (max 15 files) against the job rules. Fast mode: no page images. Nothing stored."""
     if len(files) > 15:
         raise HTTPException(status_code=400, detail="Send at most 15 files per batch.")
-    rules = ranking.Rules(jd=jd[:20000], job_title=job_title[:80], min_years=max(0.0, min(min_years, 40.0)),
-                          must_skills=[s.strip() for s in must_skills.split(",") if s.strip()][:15],
-                          min_degree=min_degree)
+    rules = ranking.Rules(
+        jd=jd[:20000],
+        job_title=job_title[:80],
+        min_years=max(0.0, min(min_years, 40.0)),
+        must_skills=[s.strip() for s in must_skills.split(",") if s.strip()][:15],
+        min_degree=min_degree,
+    )
     prep = ranking.prepare(rules)          # JD keywords built once per batch
     out = []
     for f in files:
@@ -144,7 +159,15 @@ def rank_score(
         try:
             data = f.file.read(MAX_BYTES + 1)
             parsed = parse_docx(data, False) if is_docx(data) else parse_pdf(data, False)
+            dt = classify(parsed)
+            if dt["level"] == "not_resume":          # skip assignments, letters, notes
+                out.append({
+                    "file": name,
+                    "error": f"Skipped: looks like {dt['type']} (confidence {dt['confidence']}%)",
+                })
+                continue
             r = ranking.evaluate(parsed, prep, rules)
+            r["doc"] = {"level": dt["level"], "confidence": dt["confidence"], "type": dt["type"]}
             r["file"] = name
             out.append(r)
         except PDFError as e:
@@ -167,6 +190,14 @@ def rank_finalize(request: Request, body: FinalizeIn) -> dict:
     good = [r for r in body.results if "error" not in r]
     bad = [r for r in body.results if "error" in r]
     ranked = ranking.rank(good, max(1, min(body.top_n, 500)), body.strict)
-    return {"ranked": ranked, "failed": bad,
-            "summary": {"total": len(body.results), "ranked": len(ranked), "failed": len(bad),
-                        "eligible": sum(r["eligible"] for r in ranked), "selected": sum(r["selected"] for r in ranked)}}
+    return {
+        "ranked": ranked,
+        "failed": bad,
+        "summary": {
+            "total": len(body.results),
+            "ranked": len(ranked),
+            "failed": len(bad),
+            "eligible": sum(r["eligible"] for r in ranked),
+            "selected": sum(r["selected"] for r in ranked),
+        },
+    }
