@@ -1,4 +1,5 @@
-"""FastAPI entry point. v1: /api/health and /api/analyze (in-memory, nothing stored)."""
+"""FastAPI entry point: analysis, resume gate, ATS simulator, tailoring plan, auth, tiers,
+rate limiting, optional local rewrite and Talent Screening (bulk ranking). Nothing is stored."""
 from typing import List, Optional
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -9,9 +10,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 
-from . import tailor
-from . import ats_view
-from . import ranking
+from . import ats_view, ranking, tailor
 from . import rewrite as rw
 from .auth import current_user_optional
 from .auth import router as auth_router
@@ -25,9 +24,9 @@ from .scoring import run_analysis
 from .tiers import consume, usage
 from .whatif import score_bullet
 
-app = FastAPI(title="Resume ATS Checker", version="1.0.0")
+app = FastAPI(title="ATS Pro", version="2.0.0")
 
-# Rate limit by client IP (in-memory counters, no storage needed)
+# Rate limit by client IP (in-memory counters, nothing stored)
 limiter = Limiter(key_func=get_remote_address)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -58,11 +57,11 @@ async def analyze(
     file: UploadFile = File(...),
     jd: Optional[str] = Form(""),
     job_title: Optional[str] = Form(""),
-    force: bool = Form(False),          # "Analyze anyway" for files that do not look like resumes
+    force: bool = Form(False),  # "Analyze anyway" for files that do not look like resumes
     user: Optional[User] = Depends(current_user_optional),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Parse + score in memory. Logged-in users are metered and get a history row (scores only)."""
+    """Parse and score in memory. Logged-in users are metered and get a history row (scores only)."""
     data = await file.read(MAX_BYTES + 1)
     try:
         parsed = parse_docx(data) if is_docx(data) else parse_pdf(data)
@@ -71,13 +70,13 @@ async def analyze(
     except Exception:
         raise HTTPException(status_code=500, detail="Unexpected error while reading the file.")
 
+    # Resume gate: checked BEFORE metering, so a rejected file does not use up a free scan
     doc = classify(parsed)
     if not doc["is_resume"] and not force:
-        # Checked BEFORE metering, so a rejected file does not use up a free scan
         raise HTTPException(status_code=422, detail={"code": "not_resume", **doc})
 
     if user:
-        consume(user, db)  # raises 402 if quota is used up
+        consume(user, db)  # raises 402 when the quota is used up
 
     result = run_analysis(parsed, jd or "", job_title or "")
     result["doc"] = doc
@@ -85,7 +84,7 @@ async def analyze(
     result["tailor"] = tailor.build(result)
 
     if user:
-        s = result.get("scores") or {}
+        s = result["scores"]
         db.add(
             Scan(
                 user_id=user.id,
@@ -131,6 +130,7 @@ def rewrite_bullet(request: Request, body: WhatIfIn) -> dict:
     return {"text": rw.rewrite(body.text[:600])}
 
 
+# ------------------------------------------------------------------ Talent Screening (bulk ranking)
 @app.post("/api/rank/score")
 @limiter.limit("120/minute")
 def rank_score(
@@ -138,13 +138,14 @@ def rank_score(
     files: List[UploadFile] = File(...),
     jd: str = Form(""),
     job_title: str = Form(""),
-    must_skills: str = Form(""),      # comma separated, e.g. "python, sql"
+    must_skills: str = Form(""),  # comma separated, for example "python, sql"
     min_years: float = Form(0),
-    min_degree: str = Form("any"),    # any | diploma | bachelor | master | phd
+    min_degree: str = Form("any"),  # any | diploma | bachelor | master | phd
 ) -> dict:
     """Score one batch (max 15 files) against the job rules. Fast mode: no page images. Nothing stored."""
     if len(files) > 15:
         raise HTTPException(status_code=400, detail="Send at most 15 files per batch.")
+
     rules = ranking.Rules(
         jd=jd[:20000],
         job_title=job_title[:80],
@@ -152,19 +153,17 @@ def rank_score(
         must_skills=[s.strip() for s in must_skills.split(",") if s.strip()][:15],
         min_degree=min_degree,
     )
-    prep = ranking.prepare(rules)          # JD keywords built once per batch
+    prep = ranking.prepare(rules)  # job keywords are built once per batch
+
     out = []
     for f in files:
-        name = (f.filename or "file")[:80]
+        name = (f.filename or "file")[:200]
         try:
             data = f.file.read(MAX_BYTES + 1)
             parsed = parse_docx(data, False) if is_docx(data) else parse_pdf(data, False)
             dt = classify(parsed)
-            if dt["level"] == "not_resume":          # skip assignments, letters, notes
-                out.append({
-                    "file": name,
-                    "error": f"Skipped: looks like {dt['type']} (confidence {dt['confidence']}%)",
-                })
+            if dt["level"] == "not_resume":  # skip assignments, letters, notes
+                out.append({"file": name, "error": f"Skipped: looks like {dt['type']} (confidence {dt['confidence']}%)"})
                 continue
             r = ranking.evaluate(parsed, prep, rules)
             r["doc"] = {"level": dt["level"], "confidence": dt["confidence"], "type": dt["type"]}
@@ -186,7 +185,7 @@ class FinalizeIn(BaseModel):
 @app.post("/api/rank/finalize")
 @limiter.limit("60/minute")
 def rank_finalize(request: Request, body: FinalizeIn) -> dict:
-    """Sort all scored candidates, mark the Top-N as selected. Receives scores only (no resumes)."""
+    """Sort all scored candidates and mark the Top-N. Receives scores only (no resumes)."""
     if len(body.results) > 1000:
         raise HTTPException(status_code=400, detail="At most 1000 resumes can be ranked at once.")
     good = [r for r in body.results if "error" not in r]
